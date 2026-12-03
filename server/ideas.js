@@ -384,6 +384,39 @@ export function mountIdeas(app, hh, { sameOrigin = (_q, _r, next) => next() } = 
     return { ideas, requests: asked };
   });
 
+  app.post('/api/recommend', express.json({ limit: '4kb' }), async (req, res) => {
+    const body = req.body || {};
+    try {
+      const upstream = await fetch('http://127.0.0.1:8000/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (upstream.ok) return res.json(await upstream.json());
+    } catch { /* fallback to built-in model when Python service is not running */ }
+    const profiles = [
+      ['rice', [80, 48, 40, 23, 82, 6.4, 236]],
+      ['maize', [78, 48, 20, 22, 65, 6.2, 85]],
+      ['chickpea', [40, 68, 80, 19, 17, 7.3, 80]],
+      ['wheat', [95, 45, 40, 18, 60, 6.5, 90]],
+      ['cotton', [118, 46, 20, 24, 80, 6.9, 80]],
+      ['coffee', [101, 29, 30, 25, 59, 6.8, 158]],
+    ];
+    const keys = ['N', 'P', 'K', 'temperature', 'humidity', 'ph', 'rainfall'];
+    let best = profiles[0][0];
+    let bestDist = Infinity;
+    for (const [name, vec] of profiles) {
+      let d = 0;
+      for (let i = 0; i < keys.length; i++) {
+        const diff = (Number(body[keys[i]]) || 0) - vec[i];
+        d += (diff * diff) / Math.max(1, vec[i] * vec[i]);
+      }
+      if (d < bestDist) { bestDist = d; best = name; }
+    }
+    const confidence = Math.max(0.55, Math.min(0.99, Number((1 / (1 + bestDist * 0.25)).toFixed(4))));
+    res.json({ crop: best, confidence });
+  });
+
   app.post('/api/ideas', sameOrigin, express.json({ limit: '4kb' }), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const c = checkIdea(req.body);

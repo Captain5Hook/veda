@@ -2,7 +2,7 @@
 import { h } from './kit.js';
 import { t } from '../../i18n/index.js';
 
-const DEFAULT_URL = 'http://localhost:8000/recommend';
+const DEFAULT_URL = '/api/recommend';
 
 const FIELDS = [
   { key: 'N', def: 90, step: '1' },
@@ -14,6 +14,14 @@ const FIELDS = [
   { key: 'rainfall', def: 202.9, step: '0.1' },
 ];
 
+const PRESETS = [
+  { label: 'Monsoon (Rice)', vals: { N: 90, P: 42, K: 43, temperature: 21, humidity: 82, ph: 6.5, rainfall: 203 } },
+  { label: 'Winter (Wheat)', vals: { N: 95, P: 45, K: 40, temperature: 18, humidity: 60, ph: 6.5, rainfall: 90 } },
+  { label: 'Dryland (Chickpea)', vals: { N: 40, P: 68, K: 80, temperature: 19, humidity: 17, ph: 7.3, rainfall: 80 } },
+  { label: 'Warm (Cotton)', vals: { N: 118, P: 46, K: 20, temperature: 24, humidity: 80, ph: 6.9, rainfall: 80 } },
+  { label: 'Highland (Coffee)', vals: { N: 101, P: 29, K: 30, temperature: 25, humidity: 59, ph: 6.8, rainfall: 158 } },
+];
+
 export const cropMlPanel = {
   get title() { return t('ml.title'); },
   icon: 'sunflower',
@@ -22,8 +30,24 @@ export const cropMlPanel = {
 
   mount(body) {
     const values = Object.fromEntries(FIELDS.map((f) => [f.key, f.def]));
+    const inputs = {};
     let statusText = '';
     let isError = false;
+
+    const presetBar = h('div', { style: 'display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;' },
+      ...PRESETS.map((p) => h('button', {
+        type: 'button',
+        class: 'btn pn-xs pn-ghost',
+        on: {
+          click: () => {
+            for (const [k, v] of Object.entries(p.vals)) {
+              values[k] = v;
+              if (inputs[k]) inputs[k].value = String(v);
+            }
+          },
+        },
+      }, p.label)),
+    );
 
     const form = h('form', {
       style: 'display:flex;flex-direction:column;gap:8px;background:var(--pn-card, #FFFDF5);border:1px solid rgba(139,90,43,0.22);border-radius:12px;padding:12px;',
@@ -64,6 +88,7 @@ export const cropMlPanel = {
           input: (ev) => { values[f.key] = parseFloat(ev.target.value) || 0; },
         },
       });
+      inputs[f.key] = input;
       form.appendChild(
         h('label', { style: 'display:flex;justify-content:space-between;align-items:center;font-size:0.92em;font-weight:600;' },
           h('span', {}, t(`ml.fields.${f.key}`)),
@@ -87,7 +112,7 @@ export const cropMlPanel = {
       statusBox.textContent = statusText;
     }
 
-    body.replaceChildren(form, statusBox);
+    body.replaceChildren(presetBar, form, statusBox);
     return { update: () => {}, destroy: () => {} };
   },
 };
